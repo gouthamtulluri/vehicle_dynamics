@@ -26,7 +26,7 @@ def test_pacejka_linear_match_small_angles():
 
     #Arrange
     p = VehicleParams()
-    alpha = 0.001 
+    alpha = 0.001 #[rad]
 
     #Act
     f_lin = linear_tire_force(alpha, p.C_af)
@@ -43,7 +43,7 @@ def test_pacejka_grip_limit():
 
     #Arrange
     p = VehicleParams()
-    alpha = np.linspace(-0.5, 0.5, 500)
+    alpha = np.linspace(-0.5, 0.5, 500) #[rad]
 
     #Act
     f_lin = linear_tire_force(alpha, p.C_af)
