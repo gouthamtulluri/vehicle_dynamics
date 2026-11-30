@@ -20,8 +20,8 @@ $$
 Slip angles (ISO sign convention, $\alpha > 0 \Rightarrow F_y > 0$):
 
 $$
-\alpha_f = \delta - \operatorname{atan2}(v_y + l_f r,\, v_x), \qquad
-\alpha_r = -\operatorname{atan2}(v_y - l_r r,\, v_x)
+\alpha_f = \delta - \mathrm{atan2}(v_y + l_f r,\, v_x), \qquad
+\alpha_r = -\mathrm{atan2}(v_y - l_r r,\, v_x)
 $$
 
 Lateral tire forces (linear vs. Pacejka Magic Formula):
