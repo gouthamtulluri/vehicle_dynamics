@@ -8,6 +8,29 @@ Assumptions: constant longitudinal speed (`v_x`), no load transfer, ISO sign con
 
 7 deg ramp-step steer at 20 m/s (0.5 s to 0.7 s ramp). Pacejka lateral acceleration caps below `mu * g` (~8.83 m/s^2); the linear model keeps climbing past 15 m/s^2.
 
+## Model
+
+State vector $x = [v_y,\, r,\, \psi,\, X,\, Y]^T$ at constant $v_x$:
+
+$$
+\dot{v}_y = \frac{F_{yf}\cos\delta + F_{yr}}{m} - v_x r, \qquad
+\dot{r} = \frac{l_f F_{yf}\cos\delta - l_r F_{yr}}{I_z}
+$$
+
+Slip angles (ISO sign convention, $\alpha > 0 \Rightarrow F_y > 0$):
+
+$$
+\alpha_f = \delta - \operatorname{atan2}(v_y + l_f r,\, v_x), \qquad
+\alpha_r = -\operatorname{atan2}(v_y - l_r r,\, v_x)
+$$
+
+Lateral tire forces (linear vs. Pacejka Magic Formula):
+
+$$
+F_{y,\text{lin}} = C_\alpha \alpha, \qquad
+F_{y,\text{pac}} = D \sin\!\Big(C \arctan\!\big(B\alpha - E(B\alpha - \arctan(B\alpha))\big)\Big)
+$$
+
 ## Structure
 
 ```text
