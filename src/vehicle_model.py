@@ -54,8 +54,15 @@ def simulate(initial_state, delta_fn, v_x, params, t_end, dt=0.01, tire_model='p
 
     for i in range(n_steps):
         states[i + 1] = rk4_step(deriv_fn, states[i], t[i], dt)
-
     return t, states
+
+def lateral_acceleration(t, states, delta_fn, v_x, params, tire_model='pacejka'):
+    l_states = len(states)
+    a_y = np.zeros(l_states)
+    for i in range(l_states):
+        a_y[i] = (bicycle_dynamics(states[i], delta_fn(t[i]), v_x, params, tire_model)[0]) + v_x * states[i,1]
+    return a_y
+    
 
 
 

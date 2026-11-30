@@ -1,6 +1,37 @@
-## Goal
+# Nonlinear Vehicle Dynamics & System Identification
 
-The project aims to implement a simple python script simulating a 2-DOF dynamic bicycle model and a non-linear Pacejka tire force model.
+2-DOF bicycle model in Python comparing linear and Pacejka lateral tire models with a custom RK4 integrator. Built as the plant for a lateral dynamics parameter-identification workflow (estimating cornering stiffness, friction, and yaw inertia from noisy sensor data).
 
-### Input
+Assumptions: constant longitudinal speed (`v_x`), no load transfer, ISO sign conventions (`alpha > 0 -> Fy > 0`).
 
+![Ramp-step steer comparison](figures/step_steer_comparison.png)
+
+7 deg ramp-step steer at 20 m/s (0.5 s to 0.7 s ramp). Pacejka lateral acceleration caps below `mu * g` (~8.83 m/s^2); the linear model keeps climbing past 15 m/s^2.
+
+## Structure
+
+```text
+src/
+  params.py          # vehicle parameters, static axle loads, Pacejka B/D
+  tire_models.py     # linear and Pacejka Magic Formula lateral forces
+  integrator.py      # 4th-order Runge-Kutta step
+  vehicle_model.py   # 2-DOF dynamics [v_y, r, psi, X, Y], simulate, lateral_acceleration
+tests/
+  test_physics.py    # 7 physics checks (tire limits, RK4 decay, straight line, saturation)
+scripts/
+  plot_step_steer.py # generates linear vs. Pacejka step-steer plot
+```
+
+## Usage
+
+Requires `numpy`, `matplotlib`, and `pytest`.
+
+```bash
+PYTHONPATH=. python -m pytest -v
+PYTHONPATH=. python scripts/plot_step_steer.py
+```
+
+## In progress
+
+- Additional steering inputs (sine sweep, double lane change) and synthetic noisy gyro/IMU logs
+- Parameter estimation (`scipy.optimize`) and cross-validation on an unseen maneuver
