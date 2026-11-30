@@ -123,8 +123,8 @@ def test_aggressive_steer_saturation():
     #Act
     t_linear, states_linear = simulate(initial_state, delta_fn, v_x, params, t_end, tire_model='linear')
     t_pacejka, states_pacejka = simulate(initial_state, delta_fn, v_x, params, t_end, tire_model='pacejka')
-    a_y_pac = (bicycle_dynamics(states_pacejka[-1], delta_fn(t_end), v_x, params, tire_model='pacejka')[0]) + v_x * states_pacejka[int(t_end/0.01),1]
-    a_y_lin = (bicycle_dynamics(states_linear[-1], delta_fn(t_end), v_x, params, tire_model='linear')[0]) + v_x * states_linear[int(t_end/0.01),1]
+    a_y_pac = (bicycle_dynamics(states_pacejka[-1], delta_fn(t_end), v_x, params, tire_model='pacejka')[0]) + v_x * states_pacejka[-1,1]
+    a_y_lin = (bicycle_dynamics(states_linear[-1], delta_fn(t_end), v_x, params, tire_model='linear')[0]) + v_x * states_linear[-1,1]
 
     # Assert
     assert abs(a_y_pac) <= params.mu * params.g
