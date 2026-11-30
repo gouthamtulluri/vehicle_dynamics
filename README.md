@@ -27,8 +27,8 @@ $$
 Lateral tire forces (linear vs. Pacejka Magic Formula):
 
 $$
-F_{y,\text{lin}} = C_\alpha \alpha, \qquad
-F_{y,\text{pac}} = D \sin\!\Big(C \arctan\!\big(B\alpha - E(B\alpha - \arctan(B\alpha))\big)\Big)
+F_{y,\mathrm{lin}} = C_\alpha \alpha, \qquad
+F_{y,\mathrm{pac}} = D \sin\left(C \arctan\left(B\alpha - E(B\alpha - \arctan(B\alpha))\right)\right)
 $$
 
 ## Structure
