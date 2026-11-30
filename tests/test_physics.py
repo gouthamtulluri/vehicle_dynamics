@@ -3,7 +3,7 @@
 import numpy as np
 from src.params import VehicleParams
 from src.tire_models import linear_tire_force, pacejka_tire_force
-
+from src.integrator import rk4_step
 
 def test_zero_slip_produces_zero_force():
     #Arrange: instantiate your parameters and inputs
@@ -56,3 +56,25 @@ def test_pacejka_grip_limit():
     assert np.max(np.abs(r_pac)) <= p.D_r
     assert np.max(np.abs(f_lin)) > p.D_f
     assert np.max(np.abs(r_lin)) > p.D_r
+
+def test_rk4_exponential_decay():
+
+    #Arrange 
+    y = 1.0 # Initiate state
+    t = 0.0 # Initiate time [s]
+    dt = 0.01 # Time step [s]
+    n_steps = 100 # Number of steps
+
+    #Act
+    def decay(y, t):
+        return -y
+
+    for _ in range(n_steps):
+        y = rk4_step( decay, y, t, dt)
+        t += dt
+
+    #Assert
+
+    assert np.isclose(y, np.exp(-1.0), atol=1e-7)
+
+        
