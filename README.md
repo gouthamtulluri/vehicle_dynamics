@@ -39,8 +39,10 @@ src/
   tire_models.py     # linear and Pacejka Magic Formula lateral forces
   integrator.py      # 4th-order Runge-Kutta step
   vehicle_model.py   # 2-DOF dynamics [v_y, r, psi, X, Y], simulate, lateral_acceleration
+  maneuvers.py       # steering factories (ramp-step, sine sweep, double lane change)
 tests/
   test_physics.py    # 7 physics checks (tire limits, RK4 decay, straight line, saturation)
+  test_maneuvers.py  # 4 maneuver profile, boundary, and input-validation checks
 scripts/
   plot_step_steer.py # generates linear vs. Pacejka step-steer plot
 ```
@@ -56,5 +58,5 @@ PYTHONPATH=. python scripts/plot_step_steer.py
 
 ## In progress
 
-- Additional steering inputs (sine sweep, double lane change) and synthetic noisy gyro/IMU logs
+- Synthetic noisy gyro/IMU test-track logger (`r`, `a_y`)
 - Parameter estimation (`scipy.optimize`) and cross-validation on an unseen maneuver
