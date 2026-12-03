@@ -1,21 +1,17 @@
 # Ramp steer test
 
+import matplotlib.pyplot as plt
+import os
 import numpy as np
 from src.vehicle_model import simulate, lateral_acceleration
 from src.params import VehicleParams
-import matplotlib.pyplot as plt
-import os
+from src.maneuvers import make_ramp_step
 
 v_x = 20.0 #[m/s]
 t_end = 5 #[s]
 
 #Ramp signal from t = 0.5 to 0.7 s
-def delta_ramp_step(t):
-    if t < 0.5 and t >= 0:
-        return np.deg2rad(0)
-    elif t < 0.7 and t>= 0.5:
-        return np.deg2rad(7 * (t - 0.5)/0.2)
-    else : return np.deg2rad(7)
+delta_ramp_step = make_ramp_step(max_angle_deg=7.0, t_start=0.5, t_ramp=0.2)
 
 #Computing the lateral acceleration
 
