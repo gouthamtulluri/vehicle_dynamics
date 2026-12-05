@@ -31,20 +31,35 @@ F_{y,\mathrm{lin}} = C_\alpha \alpha, \qquad
 F_{y,\mathrm{pac}} = D \sin\left(C \arctan\left(B\alpha - E(B\alpha - \arctan(B\alpha))\right)\right)
 $$
 
+## Synthetic Sensor Data
+
+Simulated Pacejka runs at $v_x = 25\text{ m/s}$ with zero-mean Gaussian IMU noise ($\sigma_r = 0.005\text{ rad/s}$, $\sigma_{a_y} = 0.1\text{ m/s}^2$) and independent seeds. Exported CSVs exclude ground-truth states and keep five SI channels (`Time[s]`, `Steering_Input[rad]`, `Speed[m/s]`, `Measured_Yawrate[rad/s]`, `Measured_LatAcc[m/s^2]`).
+
+| Log | Maneuver | Samples | Seed | Peak $\|r\|$ | Peak $\|a_y\|$ | Role |
+|---|---|---|---|---|---|---|
+| `data/ramp_log.csv` | Ramp-step ($2.5^\circ$, $2.0\text{ s}$ ramp) | 401 | 42 | 0.287 rad/s | 6.88 m/s² | Identification (linear to saturation, $\mu$) |
+| `data/sine_log.csv` | Sine sweep ($1.5^\circ$, $0.2\text{–}2.5\text{ Hz}$) | 1201 | 43 | 0.173 rad/s | 3.46 m/s² | Identification (transient response, $C_\alpha$, $I_z$) |
+| `data/dlc_log.csv` | Double lane change ($1.5^\circ$, $T = 2.0\text{ s}$) | 801 | 44 | 0.173 rad/s | 3.04 m/s² | Validation |
+
 ## Structure
 
 ```text
 src/
-  params.py          # vehicle parameters, static axle loads, Pacejka B/D
-  tire_models.py     # linear and Pacejka Magic Formula lateral forces
-  integrator.py      # 4th-order Runge-Kutta step
-  vehicle_model.py   # 2-DOF dynamics [v_y, r, psi, X, Y], simulate, lateral_acceleration
-  maneuvers.py       # steering factories (ramp-step, sine sweep, double lane change)
+  params.py               # vehicle parameters, static axle loads, Pacejka B/D
+  tire_models.py          # linear and Pacejka Magic Formula lateral forces
+  integrator.py           # 4th-order Runge-Kutta step
+  vehicle_model.py        # 2-DOF dynamics [v_y, r, psi, X, Y], simulate, lateral_acceleration
+  maneuvers.py            # steering factories (ramp-step, sine sweep, double lane change)
+  data_generator.py       # Gaussian IMU noise injection and SI-unit CSV log I/O
 tests/
-  test_physics.py    # 7 physics checks (tire limits, RK4 decay, straight line, saturation)
-  test_maneuvers.py  # 4 maneuver profile, boundary, and input-validation checks
+  test_physics.py         # 7 physics checks (tire limits, RK4 decay, straight line, saturation)
+  test_maneuvers.py       # 4 maneuver profile, boundary, and input-validation checks
+  test_data_generator.py  # 5 data pipeline checks (zero-noise, determinism, stats, CSV I/O, guards)
 scripts/
-  plot_step_steer.py # generates linear vs. Pacejka step-steer plot
+  plot_step_steer.py      # generates linear vs. Pacejka step-steer plot
+  generate_datasets.py    # generates training (ramp, sine) and validation (DLC) CSV logs
+data/                     # generated locally via scripts/generate_datasets.py 
+(gitignored)
 ```
 
 ## Usage
@@ -54,9 +69,10 @@ Requires `numpy`, `matplotlib`, and `pytest`.
 ```bash
 PYTHONPATH=. python -m pytest -v
 PYTHONPATH=. python scripts/plot_step_steer.py
+PYTHONPATH=. python scripts/generate_datasets.py
 ```
 
 ## In progress
 
-- Synthetic noisy gyro/IMU test-track logger (`r`, `a_y`)
-- Parameter estimation (`scipy.optimize`) and cross-validation on an unseen maneuver
+- Parameter estimation (`scipy.optimize.least_squares`) for $C_{\alpha f}$, $C_{\alpha r}$, $I_z$, and $\mu$
+- Out-of-sample cross-validation on the unseen double lane change log
