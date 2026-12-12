@@ -1,5 +1,5 @@
 import numpy as np
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from src.params import VehicleParams
 from src.vehicle_model import simulate, lateral_acceleration
@@ -117,4 +117,58 @@ def simulate_log(
 
     return (r_pred, a_y_pred)
 
+def compute_residuals(
+    theta: np.ndarray,
+    logs: Sequence[dict[str, np.ndarray]],
+    base_params: VehicleParams,
+    sigma_r: float,
+    sigma_ay: float,
+    tire_model: str = "pacejka",
+) -> np.ndarray:
 
+    residuals: list[np.ndarray] = []
+    required_keys = ("Measured_Yawrate[rad/s]", "Measured_LatAcc[m/s^2]")
+    params = params_from_vector(theta, base_params)
+    if len(logs) == 0:
+        raise ValueError("Empty log")
+    sigma_r = float(sigma_r)
+    sigma_ay = float(sigma_ay)
+    if not np.isfinite(sigma_r) or sigma_r <= 0.0:
+        raise ValueError("sigma_r must be finite and positive")
+    if not np.isfinite(sigma_ay) or sigma_ay <= 0.0:
+        raise ValueError("sigma_ay must be finite and positive")
+
+    for log in logs: 
+
+        if not isinstance(log, dict):
+            raise ValueError("Each entry in logs must be a dict")   
+        if any(k not in log for k in required_keys):
+            raise ValueError("Missing required log keys")
+
+        r_log = np.asarray(log["Measured_Yawrate[rad/s]"], dtype=float)
+        ay_log = np.asarray(log["Measured_LatAcc[m/s^2]"], dtype=float)
+
+        if (r_log.ndim != 1 or ay_log.ndim !=1):
+            raise ValueError("Invalid Dimensions")
+        
+        r_l = len(r_log)
+        ay_l = len(ay_log)
+
+        if not (r_l == ay_l):
+            raise ValueError("Mismatched Lengths")
+        if r_l < 2:
+            raise ValueError("Number of Samples can't be less than two")  
+        if not np.all(np.isfinite(r_log)):
+            raise ValueError("Yaw rate sample not finite")
+        if not np.all(np.isfinite(ay_log)):
+            raise ValueError("Lateral Acceleration sample not finite")
+
+        r_pred, ay_pred = simulate_log(log, params, tire_model=tire_model)
+
+        if r_log.shape != r_pred.shape or ay_log.shape != ay_pred.shape:
+            raise ValueError("Predicted and Logged Output shapes mismatch")
+
+        residuals.append((r_pred - r_log) / sigma_r)
+        residuals.append((ay_pred - ay_log) / sigma_ay)
+
+    return np.concatenate(residuals)
