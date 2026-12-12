@@ -2,6 +2,7 @@ import numpy as np
 from collections.abc import Callable
 from dataclasses import replace
 from src.params import VehicleParams
+from src.vehicle_model import simulate, lateral_acceleration
 
 def make_steering_interpolator(
     time_s: np.ndarray,
@@ -49,3 +50,71 @@ def params_from_vector(
     B_f_new = c_af / (base_params.C * mu * base_params.F_zf)
     B_r_new = c_ar / (base_params.C * mu * base_params.F_zr)
     return replace(base_params, B_f = B_f_new, B_r = B_r_new, mu = mu, I_z = i_z)
+
+def simulate_log(
+        log: dict[str, np.ndarray],
+        params: VehicleParams,
+        tire_model: str = "pacejka",
+) -> tuple[np.ndarray, np.ndarray]:
+    
+    required_keys = ("Time[s]", "Steering_Input[rad]", "Speed[m/s]")
+    if any(k not in log for k in required_keys):
+        raise ValueError("Missing required log keys")
+    
+    time = np.array(log["Time[s]"], dtype=float, copy=True)
+    delta = np.array(log["Steering_Input[rad]"], dtype=float, copy=True)
+    speed = np.array(log["Speed[m/s]"], dtype=float, copy=True)
+
+    if (time.ndim != 1 or delta.ndim !=1 or speed.ndim!=1):
+        raise ValueError("Invalid Dimensions")
+    
+    t_l = len(time)
+    d_l = len(delta)
+    s_l = len(speed)
+
+    if not (t_l == d_l == s_l):
+        raise ValueError("Mismatched Lengths")
+    if t_l < 2:
+        raise ValueError("Number of Samples can't be less than two")
+    
+    if not np.all(np.isfinite(time)):
+        raise ValueError("Time sample not finite")
+    if not np.all(np.isfinite(delta)):
+        raise ValueError("Steering sample not finite")
+    if not np.all(np.isfinite(speed)):
+        raise ValueError("Speed sample not finite")
+
+    dt_steps = np.diff(time)
+    dt = float(dt_steps[0])   
+    if np.any(dt_steps <= 0):
+        raise ValueError("Time should be strictly-increasing")
+    if not np.isclose(time[0], 0.0, atol=1e-9):
+        raise ValueError("Start Time out of bounds")
+    if not np.allclose(dt_steps, dt, rtol=1e-6, atol=1e-9):
+        raise ValueError("Sampling Frequency is not constant")
+
+    v_x = float(speed[0]) 
+    if np.any(speed <= 0):
+        raise ValueError("Speed should be positive")
+    if not np.allclose(speed, v_x, rtol=1e-6, atol=1e-9):
+        raise ValueError("Speed is not constant")
+
+    delta_fn = make_steering_interpolator(time, delta)
+    initial_state = np.zeros(5)
+    t_end = float(time[-1])
+
+    t_sim, states = simulate(initial_state=initial_state, delta_fn=delta_fn, v_x=v_x, params=params, t_end=t_end, dt=dt, tire_model=tire_model)
+    a_y = lateral_acceleration(t_sim, states, delta_fn, v_x, params=params, tire_model=tire_model)
+
+    r_pred = np.asarray(states[:,1], dtype=float)
+    a_y_pred = np.asarray(a_y, dtype=float)
+
+    if not (r_pred.shape == time.shape == a_y_pred.shape):
+        raise ValueError("Simulation and Log shape mismatch")   
+
+    if len(t_sim)!= len(time) or not np.allclose(t_sim, time, rtol=0.0, atol=1e-9):
+        raise ValueError("Timestamps don't match between simulation and log data")
+
+    return (r_pred, a_y_pred)
+
+

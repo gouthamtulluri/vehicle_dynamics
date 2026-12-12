@@ -1,6 +1,8 @@
 import numpy as np 
-from src.estimator import make_steering_interpolator, params_from_vector
+from src.estimator import make_steering_interpolator, params_from_vector, simulate_log
 from src.params import VehicleParams
+from src.maneuvers import make_ramp_step, make_sine_sweep
+from src.data_generator import generate_maneuver_data, save_log_csv, load_log_csv
 import pytest
 
 def test_interpolator_values_and_immutability():
@@ -117,3 +119,93 @@ def test_params_from_vector_invalid_raises():
         params_from_vector(theta_nan, base_params)                                           #NaN Error
     with pytest.raises(ValueError):
         params_from_vector(theta_inf, base_params)                                           #Inf Error
+
+def test_simulate_log_zero_noise_recovery(tmp_path):
+
+    #Arrange
+    params = VehicleParams()
+    v_x = 25
+    tire_model = 'pacejka'
+    sigma_r = 0.0
+    sigma_ay = 0.0
+
+    # Ramp Act
+    delta_ramp = make_ramp_step(max_angle_deg=2.5, t_start=0.5, t_ramp=2)
+    output_ramp = generate_maneuver_data(delta_fn=delta_ramp, v_x=v_x, params=params, t_end=4, dt = 1e-4, tire_model=tire_model, sigma_r=sigma_r, sigma_ay=sigma_ay)
+    filepath_ramp = tmp_path/"subdir"/"test_ramp_log.csv"
+    save_log_csv(output_ramp, filepath_ramp)
+    ramp_log = load_log_csv(filepath_ramp)
+    ramp_r_log = ramp_log["Measured_Yawrate[rad/s]"]
+    ramp_ay_log = ramp_log["Measured_LatAcc[m/s^2]"]
+    ramp_r_pred, ramp_ay_pred = simulate_log(ramp_log, params, tire_model)
+
+    # Sinesweep Act
+    delta_sine = make_sine_sweep(amplitude_deg=1.5, f_start=0.2, f_end=2.5, t_end=10.0, t_start=0.5)
+    output_sine = generate_maneuver_data(delta_fn=delta_sine, v_x=v_x, params=params, t_end=12, dt = 1e-4, tire_model=tire_model, sigma_r=sigma_r, sigma_ay=sigma_ay)
+    filepath_sine = tmp_path/"subdir"/"test_sine_log.csv"
+    save_log_csv(output_sine, filepath_sine)
+    sine_log = load_log_csv(filepath_sine)
+    sine_r_log = sine_log["Measured_Yawrate[rad/s]"]
+    sine_ay_log = sine_log["Measured_LatAcc[m/s^2]"]
+    sine_r_pred, sine_ay_pred = simulate_log(sine_log, params, tire_model)
+    rel_err_r = np.max(np.abs(sine_r_pred - sine_r_log)) / np.max(np.abs(sine_r_log))
+    rel_err_ay = np.max(np.abs(sine_ay_pred - sine_ay_log)) / np.max(np.abs(sine_ay_log))
+
+    #Assert
+
+    assert np.allclose(ramp_r_pred, ramp_r_log, atol=1e-8)
+    assert np.allclose(ramp_ay_pred, ramp_ay_log, atol=1e-8)
+    assert rel_err_r < 5e-3
+    assert rel_err_ay < 5e-3
+
+def test_simulate_log_invalid_inputs():
+
+    #Arrange
+
+    params = VehicleParams()
+    tire_model = 'pacejka'
+
+    #Act
+
+    log_miss = {
+        "Time[s]": np.array([0.0, 0.01, 0.02]),
+        "Steering_Input[rad]": np.array([0.0, 0.01, 0.02]),
+    }
+
+    log_dt_irregular = {
+        "Time[s]": np.array([0.0, 0.01, 0.03]),
+        "Steering_Input[rad]": np.array([0.0, 0.01, 0.02]),
+        "Speed[m/s]": np.array([15.0, 15.0, 15.0]),
+    }
+
+    log_speed_irregular = {
+        "Time[s]": np.array([0.0, 0.01, 0.02]),
+        "Steering_Input[rad]": np.array([0.0, 0.01, 0.02]),
+        "Speed[m/s]": np.array([15.0, 10.0, 15.0]),
+    }
+
+    log_speed_negative = {
+        "Time[s]": np.array([0.0, 0.01, 0.02]),
+        "Steering_Input[rad]": np.array([0.0, 0.01, 0.02]),
+        "Speed[m/s]": np.array([-15.0, -15.0, -15.0]),
+    }
+    log_speed_zero = {
+        "Time[s]": np.array([0.0, 0.01, 0.02]),
+        "Steering_Input[rad]": np.array([0.0, 0.01, 0.02]),
+        "Speed[m/s]": np.array([0.0, 0.0, 0.0]),
+    }
+
+    #Assert
+
+    with pytest.raises(ValueError):
+        simulate_log(log_miss, params, tire_model)
+    with pytest.raises(ValueError):
+        simulate_log(log_dt_irregular, params, tire_model)
+    with pytest.raises(ValueError):
+        simulate_log(log_speed_irregular, params, tire_model)
+    with pytest.raises(ValueError):
+        simulate_log(log_speed_negative, params, tire_model)
+    with pytest.raises(ValueError):
+        simulate_log(log_speed_zero, params, tire_model)
+
+
