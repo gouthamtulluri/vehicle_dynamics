@@ -1,8 +1,9 @@
 import numpy as np
 from collections.abc import Callable, Sequence
-from dataclasses import replace
+from dataclasses import replace, dataclass
 from src.params import VehicleParams
 from src.vehicle_model import simulate, lateral_acceleration
+from scipy.optimize import least_squares
 
 def make_steering_interpolator(
     time_s: np.ndarray,
@@ -172,3 +173,93 @@ def compute_residuals(
         residuals.append((ay_pred - ay_log) / sigma_ay)
 
     return np.concatenate(residuals)
+
+@dataclass(frozen=True)
+class EstimationResult:
+    params: VehicleParams
+    theta: np.ndarray
+    theta_std: np.ndarray
+    cov: np.ndarray
+    corr: np.ndarray
+    reduced_chi2: float
+    cost: float
+    success: bool
+    message: str
+    nfev: int
+
+def estimate_parameters(
+    logs: Sequence[dict[str, np.ndarray]],
+    initial_guess: np.ndarray,
+    base_params: VehicleParams,
+    sigma_r: float,
+    sigma_ay: float,
+    bounds: tuple[np.ndarray, np.ndarray] | None = None,
+    tire_model: str = "pacejka",
+) -> EstimationResult:
+    
+    initial_guess = np.array(initial_guess, dtype=float, copy=True)
+    if initial_guess.shape != (4,) or not np.all(np.isfinite(initial_guess)) or np.any(initial_guess <= 0):
+        raise ValueError("Invalid initial guess")
+    
+    if bounds is None:
+        lower = np.array([1.0e4, 1.0e4, 500.0, 0.2], dtype=float)
+        upper = np.array([3.0e5, 3.0e5, 1.0e4, 1.5], dtype=float)
+    else : lower, upper = bounds
+    lower = np.asarray(lower, dtype=float)
+    upper = np.asarray(upper, dtype=float)
+    if lower.shape != (4,) or upper.shape != (4,) or np.any(lower <=0) or np.any(lower >= upper) or not np.all(np.isfinite(lower)) or not np.all(np.isfinite(upper)):
+        raise ValueError("Invalid bounds")
+    if np.any(initial_guess < lower) or np.any(initial_guess > upper):
+        raise ValueError("Out of bounds initial guess")
+
+    res = least_squares(fun=compute_residuals,
+        x0 = initial_guess,
+        bounds=(lower, upper),
+        method="trf",
+        x_scale="jac",
+        args=(logs, base_params, sigma_r, sigma_ay, tire_model),
+    )
+
+    theta_hat = np.asarray(res.x, dtype=float)
+    e = np.asarray(res.fun, dtype=float)
+    J = np.asarray(res.jac, dtype=float)
+
+    n_obs = e.size
+    n_params = theta_hat.size
+    if n_obs <= n_params:
+        raise ValueError("Need more residual samples than parameters")
+    reduced_chi2 = float((e @ e) / (n_obs - n_params))
+    
+
+    _, s_vals, vt = np.linalg.svd(J, full_matrices=False)
+
+    if s_vals[0] == 0 or np.any(s_vals <= 1e-12 * s_vals[0]):
+        raise ValueError("Rank-deficient or unidentifiable")
+
+    jtj_inv = (vt.T / (s_vals ** 2)) @ vt
+    jtj_inv = 0.5 * (jtj_inv + jtj_inv.T)
+    cov = reduced_chi2 * jtj_inv
+    theta_std = np.sqrt(np.diag(cov))
+
+    jtj_diag_std = np.sqrt(np.diag(jtj_inv))
+    corr = jtj_inv / np.outer(jtj_diag_std, jtj_diag_std)
+    corr = np.clip(corr, -1.0, 1.0)
+
+    return EstimationResult(
+        params=params_from_vector(theta_hat, base_params),
+        theta=theta_hat,
+        theta_std=theta_std,
+        cov=cov,
+        corr=corr,
+        reduced_chi2=reduced_chi2,
+        cost=float(res.cost),
+        success=bool(res.success),
+        message=str(res.message),
+        nfev=int(res.nfev)
+        )
+
+    
+
+
+
+
