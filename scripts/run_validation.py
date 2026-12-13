@@ -2,6 +2,109 @@ import numpy as np
 from src.data_generator import load_log_csv
 from src.params import VehicleParams
 from src.estimator import estimate_parameters, simulate_log, params_from_vector
+import os
+import matplotlib.pyplot as plt
+
+def plot_holdout_validation(
+    dlc_log,
+    r_base,
+    ay_base,
+    r_id,
+    ay_id,
+    sigma_r,
+    sigma_ay,
+    metrics_r,
+    metrics_ay,
+):
+    t = dlc_log["Time[s]"]
+    r_meas = dlc_log["Measured_Yawrate[rad/s]"]
+    ay_meas = dlc_log["Measured_LatAcc[m/s^2]"]
+    res_r = (r_id - r_meas) / sigma_r
+    res_ay = (ay_id - ay_meas) / sigma_ay
+
+    fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(13, 8), sharex="col")
+
+    #Yaw Rate
+    ax1.plot(t, r_meas, color="0.7", linewidth=1.0, label="Measured")
+    ax1.plot(t, r_base, linestyle="--", label="Initial Guess")
+    ax1.plot(t, r_id, linewidth=1.8, label="Joint Fit")
+    ax1.set_title(f"Holdout Yaw Rate (VAF={metrics_r['VAF']:.2f}%, RMSE={metrics_r['RMSE']:.4f})")
+    ax1.set_ylabel("Yaw Rate [rad/s]")
+    ax1.legend()
+    ax1.grid(alpha=0.3)
+
+    #Lateral Acceleration
+    ax2.plot(t, ay_meas, color="0.7", linewidth=1.0, label="Measured")
+    ax2.plot(t, ay_base, linestyle="--", label="Initial Guess")
+    ax2.plot(t, ay_id, linewidth=1.8, label="Joint Fit")
+    ax2.set_title(f"Holdout Lat Acc (VAF={metrics_ay['VAF']:.2f}%, RMSE={metrics_ay['RMSE']:.4f})")
+    ax2.set_ylabel("Lateral Acceleration [m/s^2]")
+    ax2.legend()
+    ax2.grid(alpha=0.3)
+
+    #Whitened Residuals
+    for ax, res, label in [(ax3, res_r, "Yaw Rate Residual [sigma]"), (ax4, res_ay, "Lat Acc Residual [sigma]")]:
+        ax.plot(t, res, linewidth=0.9)
+        ax.axhline(0.0, color="k", linewidth=0.8)
+        ax.axhline(2.0, color="r", linestyle=":", label=r"$\pm 2\sigma$")
+        ax.axhline(-2.0, color="r", linestyle=":")
+        ax.set_xlabel("Time [s]")
+        ax.set_ylabel(label)
+        ax.legend(loc="upper right")
+        ax.grid(alpha=0.3)
+
+    plt.tight_layout()
+    os.makedirs("figures", exist_ok=True)
+    fig.savefig("figures/holdout_validation.png", dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_identifiability(records, corr_joint):
+    labels = [r"$C_{\alpha f}$", r"$C_{\alpha r}$", r"$I_z$", r"$\mu$"]
+    x = np.arange(len(labels))
+    offsets = [-0.2, 0.0, 0.2]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
+
+    #Parameter Error Bars
+    ax1.axhline(0.0, color="k", linestyle="--", linewidth=1.0)
+    for offset, (name, rec) in zip(offsets, records.items()):
+        if rec is None:
+            continue
+        ax1.errorbar(
+            x + offset,
+            rec["per_err"],
+            yerr=2.0 * rec["rel_uncer"],
+            fmt="o",
+            capsize=4,
+            label=name,
+        )
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(labels)
+    ax1.set_ylabel("Estimation Error vs. Truth [%] (bars = +/-2 sigma)")
+    ax1.set_title("Single-Maneuver vs. Joint Identifiability")
+    ax1.legend()
+    ax1.grid(axis="y", alpha=0.3)
+
+    #Correlation Heatmap
+    im = ax2.imshow(corr_joint, cmap="coolwarm", vmin=-1.0, vmax=1.0)
+    ax2.set_xticks(x)
+    ax2.set_yticks(x)
+    ax2.set_xticklabels(labels)
+    ax2.set_yticklabels(labels)
+    ax2.set_title("Joint Parameter Correlation Matrix")
+    fig.colorbar(im, ax=ax2, fraction=0.046, pad=0.04)
+
+    for i in range(corr_joint.shape[0]):
+        for j in range(corr_joint.shape[1]):
+            val = corr_joint[i, j]
+            color = "white" if abs(val) > 0.6 else "black"
+            ax2.text(j, i, f"{val:.2f}", ha="center", va="center", color=color)
+
+    plt.tight_layout()
+    os.makedirs("figures", exist_ok=True)
+    fig.savefig("figures/identifiability_analysis.png", dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
 def print_identifiability_table(
     records: dict[str, dict | None],
@@ -25,7 +128,7 @@ def print_identifiability_table(
             )
 
     col_w = 29
-    print()
+    print("\nFormat: estimate (error vs. truth %, +/-1-sigma rel. std %)")
     header = f"{'Param':<6} {'True':>10} " + " ".join(f"{m:>{col_w}}" for m in methods)
     print(header)
     print("-" * len(header))
@@ -189,6 +292,22 @@ def main():
         ("Lat Acc ay [m/s^2]", "Initial Guess", metrics_dlc_baseline_ay),
         ("Lat Acc ay [m/s^2]", "Joint Fit", metrics_dlc_identified_ay),
     ])
+
+    plot_holdout_validation(
+        unseen_dlc_log,
+        dlc_sim_baseline_r,
+        dlc_sim_baseline_ay,
+        dlc_sim_identified_r,
+        dlc_sim_identified_ay,
+        sigma_r,
+        sigma_ay,
+        metrics_dlc_identified_r,
+        metrics_dlc_identified_ay,
+    )
+    plot_identifiability(
+        {"Ramp Only": ramp_record, "Sine Only": sine_record, "Joint": joint_record},
+        est_results_joint.corr,
+    )
  
 
 if __name__ == "__main__":
