@@ -26,11 +26,11 @@ $$F_{y,\mathrm{lin}} = C_\alpha \alpha, \qquad F_{y,\mathrm{pac}} = D \sin\left(
 
 Simulated Pacejka runs at $v_x = 25\text{ m/s}$ with zero-mean Gaussian IMU noise ($\sigma_r = 0.005\text{ rad/s}$, $\sigma_{a_y} = 0.1\text{ m/s}^2$) and independent seeds. Exported CSVs exclude ground-truth states and keep five SI channels (`Time[s]`, `Steering_Input[rad]`, `Speed[m/s]`, `Measured_Yawrate[rad/s]`, `Measured_LatAcc[m/s^2]`). The sine sweep uses a smooth raised-cosine fade-out taper to prevent end-of-sweep steering discontinuities.
 
-| Log | Maneuver | Samples | Seed | Peak Measured $\lvert r \rvert$ | Peak Measured $\lvert a_y \rvert$ | Role |
+| Log (`data/`) | Maneuver | Samples | Seed | Peak Measured $\lvert r \rvert$ | Peak Measured $\lvert a_y \rvert$ | Role |
 |---|---|---|---|---|---|---|
-| `data/ramp_log.csv` | Ramp-step ($2.5^\circ$, $2.0\text{ s}$ ramp) | 401 | 42 | 0.296 rad/s | 7.03 m/s² | Identification (linear into nonlinear shoulder, $\mu$) |
-| `data/sine_log.csv` | Sine sweep ($1.5^\circ$, $0.2$–$2.5\text{ Hz}$) | 1201 | 43 | 0.182 rad/s | 3.65 m/s² | Identification (transient response, $C_\alpha$, $I_z$) |
-| `data/dlc_log.csv` | Double lane change ($1.5^\circ$, $T = 2.0\text{ s}$) | 801 | 44 | 0.181 rad/s | 3.30 m/s² | Out-of-sample validation |
+| `ramp_log.csv` | Ramp-step (2.5°, 2.0 s ramp) | 401 | 42 | 0.296 rad/s | 7.03 m/s² | Identification (linear into nonlinear shoulder, $\mu$) |
+| `sine_log.csv` | Sine sweep (1.5°, 0.2–2.5 Hz) | 1201 | 43 | 0.182 rad/s | 3.65 m/s² | Identification (transient response, $C_\alpha$, $I_z$) |
+| `dlc_log.csv` | Double lane change (1.5°, $T = 2.0$ s) | 801 | 44 | 0.181 rad/s | 3.30 m/s² | Out-of-sample validation |
 
 
 ## Parameter Estimation & Uncertainty Quantification
@@ -49,20 +49,24 @@ $$
 
 Starting from a perturbed initial guess (`[0.8, 1.2, 0.85, 1.15] * theta_true`), comparing single-maneuver fits against the stacked joint fit demonstrates why complementary excitation is required:
 
-| Method | Converged | `nfev` | $\chi^2_{\mathrm{red}}$ | Max $\Vert{}\mathrm{corr}\Vert{}$ |
+**Solver Diagnostics**
+
+| Method | Converged | `nfev` | $\chi^2_{\mathrm{red}}$ | Max Off-Diag $\lvert \mathrm{corr} \rvert$ |
 |---|---|---|---|---|
 | Ramp Only | True | 9 | 0.969 | 0.996 |
 | Sine Only | True | 8 | 1.002 | 0.971 |
 | Joint (Ramp + Sine) | True | 7 | 0.993 | 0.987 |
 
-| Parameter | Ground Truth | Ramp Only | Sine Only | Joint (Ramp + Sine) |
-|---|---|---|---|---|
-| $C_{\alpha f}$ [N/rad] | 74331.8 | 73966.0 (-0.49%, ±1.26%) | 73883.2 (-0.60%, ±0.58%) | 73836.3 (-0.67%, ±0.47%) |
-| $C_{\alpha r}$ [N/rad] | 62717.4 | 62321.6 (-0.63%, ±1.32%) | 62421.7 (-0.47%, ±0.64%) | 62292.2 (-0.68%, ±0.49%) |
-| $I_z$ [kg·m²] | 2500.0 | 2526.2 (+1.05%, ±2.21%) | 2494.8 (-0.21%, ±0.63%) | 2491.8 (-0.33%, ±0.57%) |
-| $\mu$ [-] | 0.850 | 0.849 (-0.10%, ±0.83%) | 0.847 (-0.40%, ±3.40%) | 0.853 (+0.40%, ±0.61%) |
+**Parameter Estimates**
 
-*Cell format: `estimate (error vs. ground truth %, ±1σ relative uncertainty %)` where relative uncertainty is `100 * theta_std / estimate`. Figure 2 below plots `±2σ` error bars (≈95% confidence).*
+| Parameter | Unit | Ground Truth | Ramp Only | Sine Only | Joint (Ramp + Sine) |
+|---|---|---|---|---|---|
+| $C_{\alpha f}$ | N/rad | 74331.8 | 73966.0<br>(-0.49%, ±1.26%) | 73883.2<br>(-0.60%, ±0.58%) | 73836.3<br>(-0.67%, ±0.47%) |
+| $C_{\alpha r}$ | N/rad | 62717.4 | 62321.6<br>(-0.63%, ±1.32%) | 62421.7<br>(-0.47%, ±0.64%) | 62292.2<br>(-0.68%, ±0.49%) |
+| $I_z$ | kg·m² | 2500.0 | 2526.2<br>(+1.05%, ±2.21%) | 2494.8<br>(-0.21%, ±0.63%) | 2491.8<br>(-0.33%, ±0.57%) |
+| $\mu$ | — | 0.850 | 0.849<br>(-0.10%, ±0.83%) | 0.847<br>(-0.40%, ±3.40%) | 0.853<br>(+0.40%, ±0.61%) |
+
+*Cell format: `estimate` on line 1; `(error vs. ground truth %, ±1σ relative uncertainty %)` on line 2, where relative uncertainty is `100 * theta_std / estimate`. The left panel below plots `±2σ` error bars (≈95% confidence).*
 
 ![Single-maneuver vs. joint identifiability and correlation matrix](figures/identifiability_analysis.png)
 
