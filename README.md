@@ -40,7 +40,9 @@ $$e_{r,k}(\theta) = \frac{r_{\mathrm{pred},k}(\theta) - r_{\mathrm{meas},k}}{\si
 
 Parameters are identified via `scipy.optimize.least_squares` (`method="trf"`, `x_scale="jac"`) under physical box bounds to handle the five-order-of-magnitude scale spread between $C_\alpha$ and $\mu$. Parameter covariance and correlation are computed from the thin SVD of the final Jacobian ($J = U S V^T$) to avoid squaring the condition number of $J$ and to flag rank-deficient maneuvers:
 
-$$s^2 = \frac{e^T e}{N - p}, \qquad \Sigma_\theta = s^2 V S^{-2} V^T, \qquad \theta_{\mathrm{std}} = \sqrt{\operatorname{diag}(\Sigma_\theta)}$$
+$$
+s^2 = \frac{e^T e}{N - p}, \qquad \Sigma_\theta = s^2 V S^{-2} V^T, \qquad \theta_{\mathrm{std}} = \sqrt{\mathrm{diag}(\Sigma_\theta)}
+$$
 
 ## Identifiability Analysis
 
