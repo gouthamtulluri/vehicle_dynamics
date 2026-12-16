@@ -26,11 +26,12 @@ $$F_{y,\mathrm{lin}} = C_\alpha \alpha, \qquad F_{y,\mathrm{pac}} = D \sin\left(
 
 Simulated Pacejka runs at $v_x = 25\text{ m/s}$ with zero-mean Gaussian IMU noise ($\sigma_r = 0.005\text{ rad/s}$, $\sigma_{a_y} = 0.1\text{ m/s}^2$) and independent seeds. Exported CSVs exclude ground-truth states and keep five SI channels (`Time[s]`, `Steering_Input[rad]`, `Speed[m/s]`, `Measured_Yawrate[rad/s]`, `Measured_LatAcc[m/s^2]`). The sine sweep uses a smooth raised-cosine fade-out taper to prevent end-of-sweep steering discontinuities.
 
-| Log | Maneuver | Samples | Seed | Peak $\Vert{}r\Vert{}$ | Peak $\Vert{}a_y\Vert{}$ | Role |
+| Log | Maneuver | Samples | Seed | Peak Measured $\lvert r \rvert$ | Peak Measured $\lvert a_y \rvert$ | Role |
 |---|---|---|---|---|---|---|
-| `data/ramp_log.csv` | Ramp-step ($2.5^\circ$, $2.0\text{ s}$ ramp) | 401 | 42 | 0.287 rad/s | 6.88 m/s² | Identification (linear to saturation, $\mu$) |
-| `data/sine_log.csv` | Sine sweep ($1.5^\circ$, $0.2\text{–}2.5\text{ Hz}$) | 1201 | 43 | 0.173 rad/s | 3.46 m/s² | Identification (transient response, $C_\alpha$, $I_z$) |
-| `data/dlc_log.csv` | Double lane change ($1.5^\circ$, $T = 2.0\text{ s}$) | 801 | 44 | 0.173 rad/s | 3.04 m/s² | Validation |
+| `data/ramp_log.csv` | Ramp-step ($2.5^\circ$, $2.0\text{ s}$ ramp) | 401 | 42 | 0.296 rad/s | 7.03 m/s² | Identification (linear into nonlinear shoulder, $\mu$) |
+| `data/sine_log.csv` | Sine sweep ($1.5^\circ$, $0.2$–$2.5\text{ Hz}$) | 1201 | 43 | 0.182 rad/s | 3.65 m/s² | Identification (transient response, $C_\alpha$, $I_z$) |
+| `data/dlc_log.csv` | Double lane change ($1.5^\circ$, $T = 2.0\text{ s}$) | 801 | 44 | 0.181 rad/s | 3.30 m/s² | Out-of-sample validation |
+
 
 ## Parameter Estimation & Uncertainty Quantification
 
